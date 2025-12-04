@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LIFF Scanner URL Scheme</title>
+    <link rel="stylesheet" href="style.css">
+
+    <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+
+    <style>
+      /* Styles เดิม */
+      body { background: #ECEFF1; color: rgba(0,0,0,0.87); font-family: Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; }
+      #message { background: white; max-width: 360px; margin: 100px auto 16px; padding: 32px 24px; border-radius: 3px; text-align: center; }
+      #message h2 { color: #ffa100; font-weight: bold; font-size: 16px; margin: 0 0 8px; }
+      #show { white-space: pre-wrap; font-size: 14px; text-align: left; }
+      #scanBtn { background:#039be5;color:#fff;border:none;padding:12px 18px;border-radius:6px;font-size:16px;cursor:pointer; }
+      @media (max-width: 600px) {
+        body, #message { margin-top: 0; background: white; box-shadow: none; }
+        body { border-top: 16px solid #ffa100; }
+      }
+    </style>
+  </head>
+  <body>
+
+    <div id="message">
+      <h2 id="head">LIFF QR Scanner (Scheme)</h2>
+      <div id="show">Loading LIFF...</div> 
+      <div style="margin-top:18px;">
+        <button id="scanBtn" disabled>Scan QR Code</button>
+      </div>
+    </div>
+
+    <script>
+      const LIFF_ID = '2008561421-rBaENVkA';
+      const showElement = document.getElementById('show');
+      const scanBtn = document.getElementById('scanBtn');
+      let currentUID = '';
+
+      // --- 1. FUNCTION TO SHOW UID AND QR RESULT ---
+      async function updateDisplay(qrResult = null) {
+        let info = "";
+        try {
+          // ดึง UID
+          const profile = await liff.getProfile();
+          currentUID = profile.userId;
+
+          info += "✅ LIFF Ready\n";
+          info += `👤 Your UID: ${currentUID}\n`;
+          info += `Platform: ${liff.getOS()} / LINE v${liff.getLineVersion()}`;
+
+          // เพิ่มผลลัพธ์ QR ถ้ามี
+          if (qrResult) {
+            info += `\n\n🔎 QR Result: ${qrResult}`;
+          }
+
+        } catch (err) {
+          info = 'Failed to get profile or init: ' + err.message;
+          scanBtn.disabled = true;
+        }
+        showElement.textContent = info;
+      }
+
+      // --- 2. LIFF INITIALIZATION AND PARAMETER CHECK ---
+      liff.init({ liffId: LIFF_ID })
+        .then(async () => {
+          scanBtn.disabled = false;
+          
+          // ตรวจสอบ Query Parameter ที่มาจาก LINE หลังจากสแกน QR
+          const urlParams = new URLSearchParams(window.location.search);
+          const scannedValue = urlParams.get('param');
+
+          if (scannedValue) {
+            // ถ้ามีค่าจากการสแกน (param) ให้แสดงผลลัพธ์
+            await updateDisplay(decodeURIComponent(scannedValue));
+            
+            // ล้าง Query Parameter ใน URL เพื่อไม่ให้สแกนซ้ำเมื่อ Refresh
+            // (เป็นการทำความสะอาด URL ในเบราว์เซอร์ LIFF)
+            history.replaceState(null, null, window.location.pathname);
+            
+          } else {
+            // ถ้าไม่มีค่าจากการสแกน ให้แสดงแค่ UID
+            await updateDisplay();
+          }
+        })
+        .catch(err => {
+          showElement.textContent = 'LIFF init error: ' + err.message;
+          console.error('liff.init error', err);
+        });
+
+      // --- 3. QR SCAN BUTTON HANDLER (Using URL Scheme) ---
+      scanBtn.addEventListener('click', () => {
+        if (!liff.isInClient()) {
+          alert('กรุณาเปิดหน้านี้ในแอปพลิเคชัน LINE');
+          return;
+        }
+
+        // URL Scheme ของ LINE สำหรับเปิดกล้องสแกน
+        // redirectUri คือ URL ของ LIFF หน้าปัจจุบัน เพื่อให้ LINE ส่งค่าสแกนกลับมาที่นี่
+        const currentUrl = window.location.href;
+        const redirectUri = encodeURIComponent(currentUrl);
+        const lineQrScheme = `https://line.me/R/NV/QRCodeReader?redirectUri=${redirectUri}`;
+
+        // ทำการ Redirect ไปยัง URL Scheme
+        window.location.href = lineQrScheme;
+      });
+
+    </script>
+
+  </body>
+</html>
